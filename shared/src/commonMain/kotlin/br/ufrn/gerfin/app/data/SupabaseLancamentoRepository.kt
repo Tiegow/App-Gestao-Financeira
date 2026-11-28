@@ -6,7 +6,6 @@ import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
-import kotlinx.coroutines.CancellationException
 
 class SupabaseLancamentoRepository(
     private val client: SupabaseClient = supabase,
@@ -19,7 +18,7 @@ class SupabaseLancamentoRepository(
             }.decodeList()
 
     override suspend fun listar(usuarioId: String): List<Transacao> =
-        withNetworkFailureMapping {
+        withMappedFailure(Throwable::toLancamentoFailure) {
             val categoriasDto = buscarCategoriasDto()
             val lancamentosDto: List<LancamentoDto> =
                 client
@@ -39,7 +38,7 @@ class SupabaseLancamentoRepository(
         usuarioId: String,
         transacao: Transacao,
     ): Transacao =
-        withNetworkFailureMapping {
+        withMappedFailure(Throwable::toLancamentoFailure) {
             val categoriasDto = buscarCategoriasDto()
             val insertDto = transacao.toInsertDto(usuarioId, categoriasDto)
             val salvoDto: LancamentoDto =
@@ -52,16 +51,7 @@ class SupabaseLancamentoRepository(
         }
 
     override suspend fun categorias(): List<Categoria> =
-        withNetworkFailureMapping {
+        withMappedFailure(Throwable::toLancamentoFailure) {
             buscarCategoriasDto().map { it.toDomain() }
-        }
-
-    private suspend fun <T> withNetworkFailureMapping(block: suspend () -> T): T =
-        try {
-            block()
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            throw exception.toLancamentoFailure()
         }
 }
