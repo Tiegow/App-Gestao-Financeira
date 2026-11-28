@@ -1,34 +1,37 @@
 package br.ufrn.gerfin.app.di
 
-import br.ufrn.gerfin.app.backendApiKey
-import br.ufrn.gerfin.app.backendBaseUrl
 import br.ufrn.gerfin.app.data.KtorLancamentoRepository
-import br.ufrn.gerfin.app.data.SupabaseAuthRepository
-import br.ufrn.gerfin.app.data.createGerfinHttpClient
-import br.ufrn.gerfin.app.domain.repository.AuthRepository
-import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
-import br.ufrn.gerfin.app.presentation.viewmodel.AuthViewModel
-import br.ufrn.gerfin.app.presentation.viewmodel.LancamentosViewModel
+import br.ufrn.gerfin.app.fakes.FakeAuthRepository
+import br.ufrn.gerfin.app.fakes.FakeLancamentoRepository
+import kotlin.test.Test
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
-interface AppContainer {
-    val authRepository: AuthRepository
-    val lancamentoRepository: LancamentoRepository
+class AppContainerTest {
+    @Test
+    fun `monta modulo padrao de injecao de dependencias com ktor`() {
+        val container: AppContainer = DefaultAppContainer()
 
-    fun criarAuthViewModel(): AuthViewModel
+        assertNotNull(container.authRepository)
+        assertIs<KtorLancamentoRepository>(container.lancamentoRepository)
+        assertNotNull(container.criarAuthViewModel())
+        assertNotNull(container.criarLancamentosViewModel())
+    }
 
-    fun criarLancamentosViewModel(): LancamentosViewModel
-}
+    @Test
+    fun `permite substituir repositorios por dubles no container`() {
+        val fakeAuth = FakeAuthRepository()
+        val fakeLancamentos = FakeLancamentoRepository()
+        val container: AppContainer =
+            DefaultAppContainer(
+                authRepository = fakeAuth,
+                lancamentoRepository = fakeLancamentos,
+            )
 
-class DefaultAppContainer(
-    override val authRepository: AuthRepository = SupabaseAuthRepository(),
-    override val lancamentoRepository: LancamentoRepository =
-        KtorLancamentoRepository(
-            httpClient = createGerfinHttpClient(),
-            baseUrl = backendBaseUrl(),
-            apiKey = backendApiKey(),
-        ),
-) : AppContainer {
-    override fun criarAuthViewModel(): AuthViewModel = AuthViewModel(authRepository)
-
-    override fun criarLancamentosViewModel(): LancamentosViewModel = LancamentosViewModel(lancamentoRepository)
+        assertSame(fakeAuth, container.authRepository)
+        assertSame(fakeLancamentos, container.lancamentoRepository)
+        assertNotNull(container.criarAuthViewModel())
+        assertNotNull(container.criarLancamentosViewModel())
+    }
 }

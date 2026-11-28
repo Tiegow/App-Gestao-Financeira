@@ -5,6 +5,7 @@ import br.ufrn.gerfin.app.domain.model.Transacao
 import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -18,12 +19,18 @@ class KtorLancamentoRepository(
     private val httpClient: HttpClient,
     private val baseUrl: String,
     private val apiKey: String,
+    private val accessTokenProvider: () -> String? = { null },
 ) : LancamentoRepository {
+    private fun HttpRequestBuilder.supabaseAuthHeaders() {
+        val token = accessTokenProvider() ?: apiKey
+        header("apikey", apiKey)
+        header(HttpHeaders.Authorization, "Bearer $token")
+    }
+
     private suspend fun buscarCategoriasDto(): List<CategoriaDto> =
         httpClient
             .get("$baseUrl/rest/v1/categorias") {
-                header("apikey", apiKey)
-                header(HttpHeaders.Authorization, "Bearer $apiKey")
+                supabaseAuthHeaders()
                 parameter("select", "*")
                 parameter("order", "nome.asc")
             }.body()
@@ -34,8 +41,7 @@ class KtorLancamentoRepository(
             val lancamentosDto: List<LancamentoDto> =
                 httpClient
                     .get("$baseUrl/rest/v1/Lancamentos") {
-                        header("apikey", apiKey)
-                        header(HttpHeaders.Authorization, "Bearer $apiKey")
+                        supabaseAuthHeaders()
                         parameter("select", "*")
                         parameter("faturavel", "eq.true")
                         parameter("pessoa_id", "eq.$usuarioId")
@@ -55,8 +61,7 @@ class KtorLancamentoRepository(
             val inseridos: List<LancamentoDto> =
                 httpClient
                     .post("$baseUrl/rest/v1/Lancamentos") {
-                        header("apikey", apiKey)
-                        header(HttpHeaders.Authorization, "Bearer $apiKey")
+                        supabaseAuthHeaders()
                         header("Prefer", "return=representation")
                         contentType(ContentType.Application.Json)
                         setBody(insertDto)

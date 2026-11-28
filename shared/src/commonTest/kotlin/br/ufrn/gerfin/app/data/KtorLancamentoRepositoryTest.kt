@@ -1,12 +1,15 @@
 package br.ufrn.gerfin.app.data
 
+import br.ufrn.gerfin.app.domain.error.LancamentoFailure
 import br.ufrn.gerfin.app.domain.model.TipoCategoria
+import br.ufrn.gerfin.app.fixtures.transacaoFake
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpProtocolVersion
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -15,6 +18,7 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -46,8 +50,10 @@ class KtorLancamentoRepositoryTest {
     @Test
     fun `listar deve retornar transacoes mapeadas e ignorar campos desconhecidos`() =
         runTest {
+            val authHeadersRecebidos = mutableListOf<String?>()
             val engine =
                 FakeHttpClientEngine { request ->
+                    authHeadersRecebidos.add(request.headers[HttpHeaders.Authorization])
                     when (request.url.encodedPath) {
                         "/rest/v1/categorias" ->
                             jsonResponse(
@@ -94,11 +100,13 @@ class KtorLancamentoRepositoryTest {
                         httpClient = client,
                         baseUrl = "https://exemplo.supabase.co",
                         apiKey = "chave-teste",
+                        accessTokenProvider = { "token-jwt-usuario" },
                     )
 
                 val resultado = repository.listar("user-123")
 
                 assertEquals(1, resultado.size)
+                assertTrue(authHeadersRecebidos.all { it == "Bearer token-jwt-usuario" })
                 val transacao = resultado.first()
                 assertEquals("10", transacao.id)
                 assertEquals("Alimentação", transacao.categoria)
@@ -147,7 +155,68 @@ class KtorLancamentoRepositoryTest {
         }
 
     @Test
-    fun `listar deve falhar quando backend retorna erro 500 com expectSuccess ativo`() =
+    fun `inserir deve enviar post com representacao e retornar transacao salva`() =
+        runTest {
+            var metodoPost: HttpMethod? = null
+            val engine =
+                FakeHttpClientEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/v1/categorias" ->
+                            jsonResponse(
+                                body = """[{"id": 1, "nome": "Alimentação", "tipo": "despesa"}]""",
+                            )
+
+                        "/rest/v1/Lancamentos" -> {
+                            metodoPost = request.method
+                            jsonResponse(
+                                body =
+                                    """
+                                    [
+                                      {
+                                        "id": 99,
+                                        "valor": 1000,
+                                        "lancamento_id": null,
+                                        "faturavel": true,
+                                        "recorrente": false,
+                                        "data_competencia": "2026-10-10T00:00:00Z",
+                                        "pago": true,
+                                        "pessoa_id": "user-123",
+                                        "tipo": "despesa_simples",
+                                        "forma_pagamento": "pix",
+                                        "categoria_id": 1,
+                                        "descricao": ""
+                                      }
+                                    ]
+                                    """.trimIndent(),
+                                status = HttpStatusCode.Created,
+                            )
+                        }
+
+                        else -> error("Rota inesperada: ${request.url.encodedPath}")
+                    }
+                }
+
+            val client = createGerfinHttpClient(engine)
+            try {
+                val repository =
+                    KtorLancamentoRepository(
+                        httpClient = client,
+                        baseUrl = "https://exemplo.supabase.co",
+                        apiKey = "chave-teste",
+                    )
+
+                val salva = repository.inserir("user-123", transacaoFake())
+
+                assertEquals(HttpMethod.Post, metodoPost)
+                assertEquals("99", salva.id)
+                assertEquals("Alimentação", salva.categoria)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun `listar deve mapear erro 500 para RespostaInvalida com expectSuccess ativo`() =
         runTest {
             val engine =
                 FakeHttpClientEngine { _ ->
@@ -166,7 +235,32 @@ class KtorLancamentoRepositoryTest {
                         apiKey = "chave-teste",
                     )
 
-                assertFailsWith<Throwable> {
+                assertFailsWith<LancamentoFailure.RespostaInvalida> {
+                    repository.listar("user-123")
+                }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun `listar deve mapear erro de io para SemConexao`() =
+        runTest {
+            val engine =
+                FakeHttpClientEngine { _ ->
+                    throw IOException("sem internet")
+                }
+
+            val client = createGerfinHttpClient(engine)
+            try {
+                val repository =
+                    KtorLancamentoRepository(
+                        httpClient = client,
+                        baseUrl = "https://exemplo.supabase.co",
+                        apiKey = "chave-teste",
+                    )
+
+                assertFailsWith<LancamentoFailure.SemConexao> {
                     repository.listar("user-123")
                 }
             } finally {

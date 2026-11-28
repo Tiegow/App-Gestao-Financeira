@@ -111,7 +111,7 @@ fun App(
 
                     LaunchedEffect(usuarioId) {
                         if (usuarioId != null) {
-                            lancamentoView.listarLancamentos(usuarioId)
+                            lancamentoView.carregarSeNecessario(usuarioId)
                         }
                     }
 
