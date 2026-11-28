@@ -1,6 +1,7 @@
 package br.ufrn.gerfin.app.presentation.viewmodel
 
 import app.cash.turbine.test
+import br.ufrn.gerfin.app.domain.error.AuthFailure
 import br.ufrn.gerfin.app.fakes.FakeAuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +91,62 @@ class AuthViewModelTest {
                 val concluido = awaitItem()
                 assertTrue(concluido.cadastroConcluido)
                 assertNull(concluido.mensagemErro)
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `login sem conexao exibe mensagem especifica`() =
+        runTest {
+            val viewModel =
+                AuthViewModel(
+                    FakeAuthRepository(
+                        excecaoRede = AuthFailure.SemConexao(IllegalStateException("offline")),
+                    ),
+                )
+
+            viewModel.state.test {
+                awaitItem()
+
+                viewModel.entrar("usuario@email.com", "123456")
+                advanceUntilIdle()
+
+                awaitItem() // carregando
+                val erro = awaitItem()
+                assertFalse(erro.loginConcluido)
+                assertEquals(
+                    "Sem conexão. Verifique sua internet e tente novamente.",
+                    erro.mensagemErro,
+                )
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `registro com resposta invalida exibe mensagem especifica`() =
+        runTest {
+            val viewModel =
+                AuthViewModel(
+                    FakeAuthRepository(
+                        excecaoRede = AuthFailure.RespostaInvalida(IllegalStateException("500")),
+                    ),
+                )
+
+            viewModel.state.test {
+                awaitItem()
+
+                viewModel.registrar("usuario@email.com", "123456", "123456")
+                advanceUntilIdle()
+
+                awaitItem() // carregando
+                val erro = awaitItem()
+                assertFalse(erro.cadastroConcluido)
+                assertEquals(
+                    "O servidor retornou uma resposta inválida. Tente novamente.",
+                    erro.mensagemErro,
+                )
 
                 cancelAndIgnoreRemainingEvents()
             }

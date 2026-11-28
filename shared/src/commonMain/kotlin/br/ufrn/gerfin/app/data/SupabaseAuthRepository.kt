@@ -16,9 +16,11 @@ class SupabaseAuthRepository(
     ) {
         validarLogin(email, senha)
 
-        client.auth.signInWith(Email) {
-            this.email = email
-            this.password = senha
+        withMappedFailure(Throwable::toAuthFailure) {
+            client.auth.signInWith(Email) {
+                this.email = email
+                this.password = senha
+            }
         }
     }
 
@@ -29,9 +31,11 @@ class SupabaseAuthRepository(
     ) {
         validarRegistro(email, senha01, senha02)
 
-        client.auth.signUpWith(Email) {
-            this.email = email
-            this.password = senha01
+        withMappedFailure(Throwable::toAuthFailure) {
+            client.auth.signUpWith(Email) {
+                this.email = email
+                this.password = senha01
+            }
         }
     }
 

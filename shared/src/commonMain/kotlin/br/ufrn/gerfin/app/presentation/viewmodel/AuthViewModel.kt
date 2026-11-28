@@ -2,6 +2,7 @@ package br.ufrn.gerfin.app.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.ufrn.gerfin.app.domain.error.AuthFailure
 import br.ufrn.gerfin.app.domain.error.CadastroException
 import br.ufrn.gerfin.app.domain.repository.AuthRepository
 import br.ufrn.gerfin.app.presentation.state.AuthUiState
@@ -22,23 +23,11 @@ class AuthViewModel(
         email: String,
         senha: String,
     ) {
-        viewModelScope.launch {
-            _state.update { it.copy(isCarregando = true, mensagemErro = null) }
-            try {
-                authRepository.login(email, senha)
-                _state.update { it.copy(isCarregando = false, loginConcluido = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: CadastroException) {
-                _state.update { it.copy(isCarregando = false, mensagemErro = e.message) }
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        isCarregando = false,
-                        mensagemErro = "Não foi possível realizar o login!",
-                    )
-                }
-            }
+        executarAuth(
+            fallbackMensagem = "Não foi possível realizar o login!",
+            onSucesso = { copy(isCarregando = false, loginConcluido = true) },
+        ) {
+            authRepository.login(email, senha)
         }
     }
 
@@ -47,22 +36,32 @@ class AuthViewModel(
         senha01: String,
         senha02: String,
     ) {
+        executarAuth(
+            fallbackMensagem = "Não foi possível realizar o cadastro!",
+            onSucesso = { copy(isCarregando = false, cadastroConcluido = true) },
+        ) {
+            authRepository.registrar(email, senha01, senha02)
+        }
+    }
+
+    private fun executarAuth(
+        fallbackMensagem: String,
+        onSucesso: AuthUiState.() -> AuthUiState,
+        acao: suspend () -> Unit,
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(isCarregando = true, mensagemErro = null) }
             try {
-                authRepository.registrar(email, senha01, senha02)
-                _state.update { it.copy(isCarregando = false, cadastroConcluido = true) }
+                acao()
+                _state.update(onSucesso)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CadastroException) {
                 _state.update { it.copy(isCarregando = false, mensagemErro = e.message) }
+            } catch (e: AuthFailure) {
+                _state.update { it.copy(isCarregando = false, mensagemErro = e.message) }
             } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        isCarregando = false,
-                        mensagemErro = "Não foi possível realizar o cadastro!",
-                    )
-                }
+                _state.update { it.copy(isCarregando = false, mensagemErro = fallbackMensagem) }
             }
         }
     }

@@ -17,36 +17,41 @@ class SupabaseLancamentoRepository(
                 order("nome", Order.ASCENDING)
             }.decodeList()
 
-    override suspend fun listar(usuarioId: String): List<Transacao> {
-        val categoriasDto = buscarCategoriasDto()
-        val lancamentosDto: List<LancamentoDto> =
-            client
-                .from("Lancamentos")
-                .select {
-                    filter {
-                        eq("faturavel", true)
-                        eq("pessoa_id", usuarioId)
-                    }
-                    order("data_competencia", Order.DESCENDING)
-                }.decodeList()
+    override suspend fun listar(usuarioId: String): List<Transacao> =
+        withMappedFailure(Throwable::toLancamentoFailure) {
+            val categoriasDto = buscarCategoriasDto()
+            val lancamentosDto: List<LancamentoDto> =
+                client
+                    .from("Lancamentos")
+                    .select {
+                        filter {
+                            eq("faturavel", true)
+                            eq("pessoa_id", usuarioId)
+                        }
+                        order("data_competencia", Order.DESCENDING)
+                    }.decodeList()
 
-        return lancamentosDto.map { it.toTransacao(categoriasDto) }
-    }
+            lancamentosDto.map { it.toTransacao(categoriasDto) }
+        }
 
     override suspend fun inserir(
         usuarioId: String,
         transacao: Transacao,
-    ): Transacao {
-        val categoriasDto = buscarCategoriasDto()
-        val insertDto = transacao.toInsertDto(usuarioId, categoriasDto)
-        val salvoDto: LancamentoDto =
-            client
-                .from("Lancamentos")
-                .insert(insertDto) { select() }
-                .decodeSingle()
+    ): Transacao =
+        withMappedFailure(Throwable::toLancamentoFailure) {
+            val categoriasDto = buscarCategoriasDto()
+            val insertDto = transacao.toInsertDto(usuarioId, categoriasDto)
+            val salvoDto: LancamentoDto =
+                client
+                    .from("Lancamentos")
+                    .insert(insertDto) { select() }
+                    .decodeSingle()
 
-        return salvoDto.toTransacao(categoriasDto)
-    }
+            salvoDto.toTransacao(categoriasDto)
+        }
 
-    override suspend fun categorias(): List<Categoria> = buscarCategoriasDto().map { it.toDomain() }
+    override suspend fun categorias(): List<Categoria> =
+        withMappedFailure(Throwable::toLancamentoFailure) {
+            buscarCategoriasDto().map { it.toDomain() }
+        }
 }
