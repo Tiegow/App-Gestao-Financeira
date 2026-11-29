@@ -1,7 +1,10 @@
 package br.ufrn.gerfin.app.di
 
+import br.ufrn.gerfin.app.backendApiKey
+import br.ufrn.gerfin.app.backendBaseUrl
+import br.ufrn.gerfin.app.data.KtorLancamentoRepository
 import br.ufrn.gerfin.app.data.SupabaseAuthRepository
-import br.ufrn.gerfin.app.data.SupabaseLancamentoRepository
+import br.ufrn.gerfin.app.data.createGerfinHttpClient
 import br.ufrn.gerfin.app.domain.repository.AuthRepository
 import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 import br.ufrn.gerfin.app.presentation.viewmodel.AuthViewModel
@@ -18,7 +21,13 @@ interface AppContainer {
 
 class DefaultAppContainer(
     override val authRepository: AuthRepository = SupabaseAuthRepository(),
-    override val lancamentoRepository: LancamentoRepository = SupabaseLancamentoRepository(),
+    override val lancamentoRepository: LancamentoRepository =
+        KtorLancamentoRepository(
+            httpClient = createGerfinHttpClient(),
+            baseUrl = backendBaseUrl(),
+            apiKey = backendApiKey(),
+            accessTokenProvider = { authRepository.tokenAcesso() },
+        ),
 ) : AppContainer {
     override fun criarAuthViewModel(): AuthViewModel = AuthViewModel(authRepository)
 

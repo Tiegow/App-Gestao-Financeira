@@ -126,6 +126,7 @@ class LancamentosViewModel(
     val anoRelatorio: StateFlow<Int> = _anoRelatorio.asStateFlow()
 
     private var transacoesAtuais: List<Transacao> = emptyList()
+    private var usuarioCarregadoId: String? = null
 
     fun mesAnterior() {
         if (mesAtual == 1) {
@@ -217,13 +218,20 @@ class LancamentosViewModel(
         _avisoOperacao.value = null
     }
 
+    fun carregarSeNecessario(usuarioId: String) {
+        if (usuarioCarregadoId != usuarioId || _state.value is LancamentosUiState.Erro) {
+            listarLancamentos(usuarioId)
+        }
+    }
+
     fun listarLancamentos(usuarioId: String) {
         viewModelScope.launch {
+            usuarioCarregadoId = usuarioId
             _state.value = LancamentosUiState.Carregando
             _relatorioAnualState.value = RelatorioAnualUiState.Carregando
 
             try {
-                transacoesAtuais = repository.listar(usuarioId)
+                transacoesAtuais = repository.listar(usuarioId).distinctBy { it.id }
                 _state.value = calcularEstadoDoMes()
                 _relatorioAnualState.value = calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value)
             } catch (e: CancellationException) {
@@ -244,7 +252,7 @@ class LancamentosViewModel(
             _avisoOperacao.value = null
             try {
                 val salvo = repository.inserir(usuarioId, transacao)
-                transacoesAtuais = listOf(salvo) + transacoesAtuais
+                transacoesAtuais = listOf(salvo) + transacoesAtuais.filterNot { it.id == salvo.id }
                 _state.value = calcularEstadoDoMes()
                 _relatorioAnualState.value = calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value)
             } catch (e: CancellationException) {

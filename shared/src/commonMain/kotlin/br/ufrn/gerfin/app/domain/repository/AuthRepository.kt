@@ -13,4 +13,6 @@ interface AuthRepository {
     )
 
     fun usuarioAtualId(): String?
+
+    fun tokenAcesso(): String? = null
 }

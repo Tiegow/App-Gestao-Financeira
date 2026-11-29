@@ -40,4 +40,6 @@ class SupabaseAuthRepository(
     }
 
     override fun usuarioAtualId(): String? = client.auth.currentUserOrNull()?.id
+
+    override fun tokenAcesso(): String? = client.auth.currentAccessTokenOrNull()
 }

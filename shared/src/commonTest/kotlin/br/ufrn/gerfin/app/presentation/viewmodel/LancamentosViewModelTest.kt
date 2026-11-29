@@ -311,4 +311,38 @@ class LancamentosViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `salvar lancamento nao duplica id ja presente na lista`() =
+        runTest {
+            val transacao15 = transacaoFake(id = "15")
+            val viewModel =
+                LancamentosViewModel(
+                    FakeLancamentoRepository(
+                        transacoes = listOf(transacao15),
+                    ),
+                )
+
+            viewModel.state.test {
+                assertIs<LancamentosUiState.Carregando>(awaitItem())
+
+                viewModel.carregarSeNecessario("usuario-1")
+                advanceUntilIdle()
+                val inicial = assertIs<LancamentosUiState.Sucesso>(awaitItem())
+                assertEquals(listOf("15"), inicial.transacoes.map { it.id })
+
+                // Chamada repetida de carregarSeNecessario nao refaz a busca em sucesso
+                viewModel.carregarSeNecessario("usuario-1")
+                advanceUntilIdle()
+
+                // Salvar transacao cujo retorno possui mesmo id "15" atualiza sem duplicar
+                viewModel.salvarLancamento("usuario-1", transacaoFake(id = "15", valor = "20,00"))
+                advanceUntilIdle()
+                val aposSalvar = assertIs<LancamentosUiState.Sucesso>(awaitItem())
+                assertEquals(listOf("15"), aposSalvar.transacoes.map { it.id })
+                assertEquals(listOf("20,00"), aposSalvar.transacoes.map { it.valor })
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }
