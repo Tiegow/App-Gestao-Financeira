@@ -9,7 +9,7 @@ Aplicativo Kotlin Multiplatform de gestão financeira pessoal. O alvo principal 
 - [Registro de uso de IA](docs/uso-de-ia.md)
 - [Workflow de integração contínua](https://github.com/Tiegow/App-Gestao-Financeira/actions)
 
-### Vídeo
+### Vídeo 
 
 [Assistir ao vídeo de apresentação da Sprint 1](https://www.youtube.com/watch?v=aF9qTKWK3j4).
 

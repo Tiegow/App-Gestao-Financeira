@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import br.ufrn.gerfin.app.presentation.components.AvisoDadosDesatualizados
 import br.ufrn.gerfin.app.presentation.components.ResumoCard
 import br.ufrn.gerfin.app.presentation.components.TransacaoItem
 import br.ufrn.gerfin.app.presentation.state.LancamentosUiState
@@ -52,8 +53,10 @@ fun DashboardScreen(
     onAbrirRelatorioAnual: () -> Unit = {},
     avisoOperacao: String? = null,
     onAvisoOperacaoExibido: () -> Unit = {},
+    isDadosDesatualizados: Boolean = false,
 ) {
     val sucesso = uiState as? LancamentosUiState.Sucesso
+    val exibirAvisoDesatualizado = isDadosDesatualizados || sucesso?.isDesatualizado == true
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(avisoOperacao) {
@@ -132,6 +135,13 @@ fun DashboardScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            if (exibirAvisoDesatualizado) {
+                AvisoDadosDesatualizados(
+                    onAtualizar = onTentarNovamente,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
 
             ResumoCard(
                 saldoEstimado = sucesso?.saldoEstimado ?: "0,00",

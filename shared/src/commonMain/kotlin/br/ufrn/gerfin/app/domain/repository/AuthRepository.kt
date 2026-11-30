@@ -15,4 +15,6 @@ interface AuthRepository {
     fun usuarioAtualId(): String?
 
     fun tokenAcesso(): String? = null
+
+    suspend fun aguardarSessaoAtiva(): String? = usuarioAtualId()
 }

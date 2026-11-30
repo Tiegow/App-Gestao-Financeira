@@ -51,6 +51,7 @@ private fun extrairMesAno(data: String): Pair<Int, Int>? {
 private fun calcularRelatorioAnual(
     transacoes: List<Transacao>,
     ano: Int,
+    isDesatualizado: Boolean,
 ): RelatorioAnualUiState {
     val transacoesDoAno =
         transacoes.filter { transacao ->
@@ -90,6 +91,7 @@ private fun calcularRelatorioAnual(
         totalSaidas = formatarValor(totalSaidas),
         saldoAcumulado = formatarValor(saldoAcumulado),
         meses = meses,
+        isDesatualizado = isDesatualizado,
     )
 }
 
@@ -116,6 +118,9 @@ class LancamentosViewModel(
     private val _avisoOperacao = MutableStateFlow<String?>(null)
     val avisoOperacao: StateFlow<String?> = _avisoOperacao.asStateFlow()
 
+    private val _isDadosDesatualizados = MutableStateFlow(false)
+    val isDadosDesatualizados: StateFlow<Boolean> = _isDadosDesatualizados.asStateFlow()
+
     private var mesAtual = MES_INICIAL
     private var anoAtual = ANO_INICIAL
 
@@ -127,6 +132,7 @@ class LancamentosViewModel(
 
     private var transacoesAtuais: List<Transacao> = emptyList()
     private var usuarioCarregadoId: String? = null
+    private var dadosDesatualizados = false
 
     fun mesAnterior() {
         if (mesAtual == 1) {
@@ -174,7 +180,8 @@ class LancamentosViewModel(
         ) {
             return
         }
-        _relatorioAnualState.value = calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value)
+        _relatorioAnualState.value =
+            calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value, dadosDesatualizados)
     }
 
     private fun calcularEstadoDoMes(): LancamentosUiState {
@@ -198,6 +205,7 @@ class LancamentosViewModel(
             receitas = formatarValor(totalReceitas),
             despesasPagas = formatarValor(totalDespesasPagas),
             despesasAberto = formatarValor(totalDespesasAberto),
+            isDesatualizado = dadosDesatualizados,
         )
     }
 
@@ -231,12 +239,18 @@ class LancamentosViewModel(
             _relatorioAnualState.value = RelatorioAnualUiState.Carregando
 
             try {
-                transacoesAtuais = repository.listar(usuarioId).distinctBy { it.id }
+                val resultado = repository.listar(usuarioId)
+                transacoesAtuais = resultado.transacoes.distinctBy { it.id }
+                dadosDesatualizados = resultado.isDesatualizado
+                _isDadosDesatualizados.value = resultado.isDesatualizado
                 _state.value = calcularEstadoDoMes()
-                _relatorioAnualState.value = calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value)
+                _relatorioAnualState.value =
+                    calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value, dadosDesatualizados)
             } catch (e: CancellationException) {
                 throw e
             } catch (exception: Exception) {
+                dadosDesatualizados = false
+                _isDadosDesatualizados.value = false
                 val erro = erroDeLeitura(exception)
                 _state.value = erro
                 _relatorioAnualState.value = RelatorioAnualUiState.Erro(erro.mensagem)
@@ -253,8 +267,11 @@ class LancamentosViewModel(
             try {
                 val salvo = repository.inserir(usuarioId, transacao)
                 transacoesAtuais = listOf(salvo) + transacoesAtuais.filterNot { it.id == salvo.id }
+                dadosDesatualizados = false
+                _isDadosDesatualizados.value = false
                 _state.value = calcularEstadoDoMes()
-                _relatorioAnualState.value = calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value)
+                _relatorioAnualState.value =
+                    calcularRelatorioAnual(transacoesAtuais, _anoRelatorio.value, dadosDesatualizados)
             } catch (e: CancellationException) {
                 throw e
             } catch (exception: Exception) {

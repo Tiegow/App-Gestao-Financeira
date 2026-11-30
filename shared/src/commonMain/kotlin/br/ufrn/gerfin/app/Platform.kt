@@ -9,3 +9,5 @@ expect fun getPlatform(): Platform
 expect fun backendBaseUrl(): String
 
 expect fun backendApiKey(): String
+
+expect fun localDataDirectory(): String

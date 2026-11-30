@@ -1,6 +1,7 @@
 package br.ufrn.gerfin.app.fakes
 
 import br.ufrn.gerfin.app.domain.model.Categoria
+import br.ufrn.gerfin.app.domain.model.ResultadoLancamentos
 import br.ufrn.gerfin.app.domain.model.Transacao
 import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 
@@ -9,6 +10,7 @@ class FakeLancamentoRepository(
     private val categoriasLista: List<Categoria> = emptyList(),
     private val excecao: Exception? = null,
     private val excecaoInserir: Exception? = null,
+    private val isDesatualizado: Boolean = false,
     respostas: List<Result<List<Transacao>>> = emptyList(),
 ) : LancamentoRepository {
     private val respostasPendentes =
@@ -16,7 +18,7 @@ class FakeLancamentoRepository(
             mutableListOf(Result.success(transacoes))
         }
 
-    override suspend fun listar(usuarioId: String): List<Transacao> {
+    override suspend fun listar(usuarioId: String): ResultadoLancamentos {
         excecao?.let { throw it }
         val resposta =
             if (respostasPendentes.size > 1) {
@@ -24,7 +26,10 @@ class FakeLancamentoRepository(
             } else {
                 respostasPendentes.first()
             }
-        return resposta.getOrThrow()
+        return ResultadoLancamentos(
+            transacoes = resposta.getOrThrow(),
+            isDesatualizado = isDesatualizado,
+        )
     }
 
     override suspend fun inserir(

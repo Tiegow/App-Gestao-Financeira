@@ -345,4 +345,31 @@ class LancamentosViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `dados vindos do cache offline marcam estados como desatualizados`() =
+        runTest {
+            val viewModel =
+                LancamentosViewModel(
+                    FakeLancamentoRepository(
+                        transacoes = listOf(transacaoFake(id = "50")),
+                        isDesatualizado = true,
+                    ),
+                )
+
+            viewModel.state.test {
+                awaitItem()
+                viewModel.listarLancamentos("usuario-1")
+                advanceUntilIdle()
+
+                val estado = assertIs<LancamentosUiState.Sucesso>(awaitItem())
+                assertEquals(true, estado.isDesatualizado)
+                assertEquals(true, viewModel.isDadosDesatualizados.value)
+
+                val anual = assertIs<RelatorioAnualUiState.Sucesso>(viewModel.relatorioAnualState.value)
+                assertEquals(true, anual.isDesatualizado)
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }

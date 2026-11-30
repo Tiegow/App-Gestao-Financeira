@@ -66,6 +66,15 @@ class AuthViewModel(
         }
     }
 
+    fun verificarSessaoAtiva() {
+        viewModelScope.launch {
+            val usuarioId = authRepository.aguardarSessaoAtiva()
+            if (usuarioId != null) {
+                _state.update { it.copy(loginConcluido = true) }
+            }
+        }
+    }
+
     fun limparErro() {
         _state.update { it.copy(mensagemErro = null) }
     }

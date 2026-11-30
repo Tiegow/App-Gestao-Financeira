@@ -1,6 +1,9 @@
 package br.ufrn.gerfin.app.data
 
+import br.ufrn.gerfin.app.data.local.LancamentoLocalDataSource
+import br.ufrn.gerfin.app.domain.error.LancamentoFailure
 import br.ufrn.gerfin.app.domain.model.Categoria
+import br.ufrn.gerfin.app.domain.model.ResultadoLancamentos
 import br.ufrn.gerfin.app.domain.model.Transacao
 import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 import io.ktor.client.HttpClient
@@ -20,6 +23,7 @@ class KtorLancamentoRepository(
     private val baseUrl: String,
     private val apiKey: String,
     private val accessTokenProvider: () -> String? = { null },
+    private val localDataSource: LancamentoLocalDataSource? = null,
 ) : LancamentoRepository {
     private fun HttpRequestBuilder.supabaseAuthHeaders() {
         val token = accessTokenProvider() ?: apiKey
@@ -35,20 +39,28 @@ class KtorLancamentoRepository(
                 parameter("order", "nome.asc")
             }.body()
 
-    override suspend fun listar(usuarioId: String): List<Transacao> =
-        withMappedFailure(Throwable::toLancamentoFailure) {
-            val categoriasDto = buscarCategoriasDto()
-            val lancamentosDto: List<LancamentoDto> =
-                httpClient
-                    .get("$baseUrl/rest/v1/Lancamentos") {
-                        supabaseAuthHeaders()
-                        parameter("select", "*")
-                        parameter("faturavel", "eq.true")
-                        parameter("pessoa_id", "eq.$usuarioId")
-                        parameter("order", "data_competencia.desc")
-                    }.body()
+    override suspend fun listar(usuarioId: String): ResultadoLancamentos =
+        try {
+            withMappedFailure(Throwable::toLancamentoFailure) {
+                val categoriasDto = buscarCategoriasDto()
+                val lancamentosDto: List<LancamentoDto> =
+                    httpClient
+                        .get("$baseUrl/rest/v1/Lancamentos") {
+                            supabaseAuthHeaders()
+                            parameter("select", "*")
+                            parameter("faturavel", "eq.true")
+                            parameter("pessoa_id", "eq.$usuarioId")
+                            parameter("order", "data_competencia.desc")
+                        }.body()
 
-            lancamentosDto.map { it.toTransacao(categoriasDto) }
+                val transacoes = lancamentosDto.map { it.toTransacao(categoriasDto) }
+                localDataSource?.salvarCategorias(categoriasDto.map { it.toDomain() })
+                localDataSource?.salvarLancamentos(usuarioId, transacoes)
+                ResultadoLancamentos(transacoes = transacoes, isDesatualizado = false)
+            }
+        } catch (falha: LancamentoFailure.SemConexao) {
+            val cache = localDataSource?.obterLancamentos(usuarioId) ?: throw falha
+            ResultadoLancamentos(transacoes = cache, isDesatualizado = true)
         }
 
     override suspend fun inserir(
@@ -67,11 +79,25 @@ class KtorLancamentoRepository(
                         setBody(insertDto)
                     }.body()
 
-            inseridos.first().toTransacao(categoriasDto)
+            val salva = inseridos.first().toTransacao(categoriasDto)
+            localDataSource?.let { local ->
+                val atuais = local.obterLancamentos(usuarioId).orEmpty()
+                local.salvarLancamentos(
+                    usuarioId,
+                    listOf(salva) + atuais.filterNot { it.id == salva.id },
+                )
+            }
+            salva
         }
 
     override suspend fun categorias(): List<Categoria> =
-        withMappedFailure(Throwable::toLancamentoFailure) {
-            buscarCategoriasDto().map { it.toDomain() }
+        try {
+            withMappedFailure(Throwable::toLancamentoFailure) {
+                val categorias = buscarCategoriasDto().map { it.toDomain() }
+                localDataSource?.salvarCategorias(categorias)
+                categorias
+            }
+        } catch (falha: LancamentoFailure.SemConexao) {
+            localDataSource?.obterCategorias() ?: throw falha
         }
 }

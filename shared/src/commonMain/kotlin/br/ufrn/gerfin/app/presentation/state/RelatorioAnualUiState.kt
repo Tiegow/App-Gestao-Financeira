@@ -19,6 +19,7 @@ sealed interface RelatorioAnualUiState {
         val totalSaidas: String,
         val saldoAcumulado: String,
         val meses: List<ResumoMensalAnual>,
+        val isDesatualizado: Boolean = false,
     ) : RelatorioAnualUiState
 
     data class Erro(

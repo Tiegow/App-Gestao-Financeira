@@ -61,12 +61,17 @@ fun App(
             val anoRelatorio by lancamentoView.anoRelatorio.collectAsStateWithLifecycle()
             val categorias by lancamentoView.categorias.collectAsStateWithLifecycle()
             val avisoOperacao by lancamentoView.avisoOperacao.collectAsStateWithLifecycle()
+            val isDadosDesatualizados by lancamentoView.isDadosDesatualizados.collectAsStateWithLifecycle()
 
             NavHost(
                 navController = navController,
                 startDestination = LoginRoute,
             ) {
                 composable<LoginRoute> {
+                    LaunchedEffect(Unit) {
+                        authViewModel.verificarSessaoAtiva()
+                    }
+
                     LaunchedEffect(authUiState.loginConcluido) {
                         if (authUiState.loginConcluido) {
                             authViewModel.consumirLoginConcluido()
@@ -135,6 +140,7 @@ fun App(
                         onAvisoOperacaoExibido = {
                             lancamentoView.limparAvisoOperacao()
                         },
+                        isDadosDesatualizados = isDadosDesatualizados,
                     )
                 }
 
@@ -154,6 +160,7 @@ fun App(
                         onVoltar = {
                             navController.popBackStack()
                         },
+                        isDadosDesatualizados = isDadosDesatualizados,
                     )
                 }
 

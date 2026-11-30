@@ -19,6 +19,7 @@ sealed interface LancamentosUiState {
         val receitas: String = "0,00",
         val despesasPagas: String = "0,00",
         val despesasAberto: String = "0,00",
+        val isDesatualizado: Boolean = false,
     ) : LancamentosUiState
 
     data class Erro(

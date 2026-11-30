@@ -2,6 +2,7 @@ package br.ufrn.gerfin.app.data
 
 import br.ufrn.gerfin.app.domain.error.LancamentoFailure
 import br.ufrn.gerfin.app.domain.model.TipoCategoria
+import br.ufrn.gerfin.app.fakes.FakeLancamentoLocalDataSource
 import br.ufrn.gerfin.app.fixtures.transacaoFake
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineConfig
@@ -22,6 +23,8 @@ import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private class FakeHttpClientEngine(
@@ -105,9 +108,10 @@ class KtorLancamentoRepositoryTest {
 
                 val resultado = repository.listar("user-123")
 
-                assertEquals(1, resultado.size)
+                assertFalse(resultado.isDesatualizado)
+                assertEquals(1, resultado.transacoes.size)
                 assertTrue(authHeadersRecebidos.all { it == "Bearer token-jwt-usuario" })
-                val transacao = resultado.first()
+                val transacao = resultado.transacoes.first()
                 assertEquals("10", transacao.id)
                 assertEquals("Alimentação", transacao.categoria)
                 assertEquals("Pix", transacao.formaPagamento)
@@ -258,6 +262,123 @@ class KtorLancamentoRepositoryTest {
                         httpClient = client,
                         baseUrl = "https://exemplo.supabase.co",
                         apiKey = "chave-teste",
+                    )
+
+                assertFailsWith<LancamentoFailure.SemConexao> {
+                    repository.listar("user-123")
+                }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun `com conexao salva os lancamentos no cache local`() =
+        runTest {
+            val localDataSource = FakeLancamentoLocalDataSource()
+            val engine =
+                FakeHttpClientEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/v1/categorias" ->
+                            jsonResponse("""[{"id": 1, "nome": "Alimentação", "tipo": "despesa"}]""")
+
+                        "/rest/v1/Lancamentos" ->
+                            jsonResponse(
+                                """
+                                [
+                                  {
+                                    "id": 10,
+                                    "valor": 2550,
+                                    "lancamento_id": null,
+                                    "faturavel": true,
+                                    "recorrente": false,
+                                    "data_competencia": "2026-11-28T00:00:00Z",
+                                    "pago": true,
+                                    "pessoa_id": "user-123",
+                                    "tipo": "despesa_simples",
+                                    "forma_pagamento": "pix",
+                                    "categoria_id": 1,
+                                    "descricao": "Almoço"
+                                  }
+                                ]
+                                """.trimIndent(),
+                            )
+
+                        else -> error("Rota inesperada: ${request.url.encodedPath}")
+                    }
+                }
+
+            val client = createGerfinHttpClient(engine)
+            try {
+                val repository =
+                    KtorLancamentoRepository(
+                        httpClient = client,
+                        baseUrl = "https://exemplo.supabase.co",
+                        apiKey = "chave-teste",
+                        localDataSource = localDataSource,
+                    )
+
+                val resultado = repository.listar("user-123")
+
+                assertFalse(resultado.isDesatualizado)
+                val cacheSalvo = localDataSource.obterLancamentos("user-123")
+                assertNotNull(cacheSalvo)
+                assertEquals(1, cacheSalvo.size)
+                assertEquals("10", cacheSalvo.first().id)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun `sem conexao devolve dados guardados marcados como desatualizados`() =
+        runTest {
+            val transacaoCache = transacaoFake(id = "77", valor = "99,00")
+            val localDataSource =
+                FakeLancamentoLocalDataSource(
+                    lancamentosIniciais = mapOf("user-123" to listOf(transacaoCache)),
+                )
+            val engine =
+                FakeHttpClientEngine { _ ->
+                    throw IOException("sem internet")
+                }
+
+            val client = createGerfinHttpClient(engine)
+            try {
+                val repository =
+                    KtorLancamentoRepository(
+                        httpClient = client,
+                        baseUrl = "https://exemplo.supabase.co",
+                        apiKey = "chave-teste",
+                        localDataSource = localDataSource,
+                    )
+
+                val resultado = repository.listar("user-123")
+
+                assertTrue(resultado.isDesatualizado)
+                assertEquals(listOf(transacaoCache), resultado.transacoes)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun `sem conexao e sem nada guardado lanca erro SemConexao`() =
+        runTest {
+            val localDataSource = FakeLancamentoLocalDataSource()
+            val engine =
+                FakeHttpClientEngine { _ ->
+                    throw IOException("sem internet")
+                }
+
+            val client = createGerfinHttpClient(engine)
+            try {
+                val repository =
+                    KtorLancamentoRepository(
+                        httpClient = client,
+                        baseUrl = "https://exemplo.supabase.co",
+                        apiKey = "chave-teste",
+                        localDataSource = localDataSource,
                     )
 
                 assertFailsWith<LancamentoFailure.SemConexao> {

@@ -1,6 +1,7 @@
 package br.ufrn.gerfin.app.data
 
 import br.ufrn.gerfin.app.domain.model.Categoria
+import br.ufrn.gerfin.app.domain.model.ResultadoLancamentos
 import br.ufrn.gerfin.app.domain.model.Transacao
 import br.ufrn.gerfin.app.domain.repository.LancamentoRepository
 import io.github.jan.supabase.SupabaseClient
@@ -17,7 +18,7 @@ class SupabaseLancamentoRepository(
                 order("nome", Order.ASCENDING)
             }.decodeList()
 
-    override suspend fun listar(usuarioId: String): List<Transacao> =
+    override suspend fun listar(usuarioId: String): ResultadoLancamentos =
         withMappedFailure(Throwable::toLancamentoFailure) {
             val categoriasDto = buscarCategoriasDto()
             val lancamentosDto: List<LancamentoDto> =
@@ -31,7 +32,10 @@ class SupabaseLancamentoRepository(
                         order("data_competencia", Order.DESCENDING)
                     }.decodeList()
 
-            lancamentosDto.map { it.toTransacao(categoriasDto) }
+            ResultadoLancamentos(
+                transacoes = lancamentosDto.map { it.toTransacao(categoriasDto) },
+                isDesatualizado = false,
+            )
         }
 
     override suspend fun inserir(
