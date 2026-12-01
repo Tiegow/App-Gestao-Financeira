@@ -14,7 +14,7 @@ Aplicativo **Kotlin Multiplatform (KMP)** com **Compose Multiplatform** voltado 
 - **APK de Debug (Release):** [GitHub Releases](https://github.com/Tiegow/App-Gestao-Financeira/releases)
 
 ### Vídeos de Apresentação
-- **Sprint 2 (Entrega Final):** *(adicionar link do vídeo após publicação)*
+- **Sprint 2 (Entrega Final):** [Assistir no YouTube](https://youtu.be/3rVTce_CdkQ)
 - **Sprint 1:** [Assistir no YouTube](https://www.youtube.com/watch?v=aF9qTKWK3j4)
 
 ---
